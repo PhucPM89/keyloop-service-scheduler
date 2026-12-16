@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: keyloop-scheduler-postgres
+    environment:
+      POSTGRES_DB: service_scheduler
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d service_scheduler"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: keyloop-scheduler-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=service_scheduler;Username=postgres;Password=postgres
+      Database__AutoMigrate: "true"
+      Database__SeedDemoData: "true"
+      Swagger__Enabled: "true"
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:
